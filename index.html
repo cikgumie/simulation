@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi SQL Interaktif • ASK Tingkatan 3</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  
+  <!-- AlaSQL (JavaScript SQL Engine) -->
+  <script src="https://cdn.jsdelivr.net/npm/alasql@4/dist/alasql.min.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- CodeMirror (Professional Code Editor) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/theme/material-darker.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/sql/sql.min.js"></script>
+  
+  <style>
+    :root { 
+      --bg: #0b1220; 
+      --card: #0f172a; 
+      --border: #1e293b;
+      --muted: #94a3b8; 
+    }
+    html, body { height: 100%; }
+    body { 
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; 
+      background-color: var(--bg); 
+      color: #f1f5f9;
+    }
+    .nice-scroll { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+    .nice-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+    .toast { position: fixed; inset-inline: 0; bottom: 18px; display: grid; place-items: center; pointer-events: none; z-index: 100; }
+    
+    /* CodeMirror Custom Styles */
+    .CodeMirror { 
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; 
+      font-size: 14px; 
+      line-height: 1.5; 
+      height: 220px; 
+      border-radius: 0.75rem; 
+    }
+    .cm-s-material-darker.CodeMirror { 
+      background-color: #0b1020; 
+      border: 1px solid var(--border); 
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800 bg-[#0b1220]/80 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-4 py-4 flex items-center gap-3">
+      <div class="h-9 w-9 rounded-xl bg-blue-600/20 grid place-items-center ring-1 ring-blue-500/40">
+        <i data-lucide="database" class="h-5 w-5 text-blue-400"></i>
+      </div>
+      <div class="flex-1">
+        <h1 class="text-lg font-extrabold tracking-tight">Simulasi SQL Interaktif</h1>
+        <p class="text-xs text-slate-400">Alat bantu mengajar Asas Sains Komputer (ASK) Tingkatan 3.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <main class="mx-auto max-w-7xl p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Sidebar: Schema & Actions -->
+    <aside class="lg:col-span-4 xl:col-span-3 rounded-2xl bg-card ring-1 ring-slate-800 p-4 space-y-4 self-start">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-slate-200">Skema Pangkalan Data</h2>
+        <button id="btnErd" class="text-xs px-2 py-1 rounded-lg bg-blue-500/10 text-blue-300 ring-1 ring-blue-500/30 hover:bg-blue-500/20 transition-colors">ERD Visual</button>
+      </div>
+      <div id="schemaPanel" class="text-sm text-slate-300 space-y-4 nice-scroll max-h-[calc(100vh-12rem)] pr-1">
+        <section>
+          <div class="font-semibold mb-2 text-slate-300">Kelas</div>
+          <ul class="text-slate-400 text-xs leading-6 space-y-1">
+            <li><span class="text-blue-400 font-medium">id_kelas</span> <span class="text-yellow-500">INT</span> <span class="text-[10px] bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded-md">PK</span></li>
+            <li>nama_kelas <span class="text-yellow-500">TEXT</span></li>
+          </ul>
+        </section>
+        <section>
+          <div class="font-semibold mb-2 text-slate-300">Pelajar</div>
+          <ul class="text-slate-400 text-xs leading-6 space-y-1">
+            <li><span class="text-blue-400 font-medium">id_pelajar</span> <span class="text-yellow-500">INT</span> <span class="text-[10px] bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded-md">PK</span></li>
+            <li>nama <span class="text-yellow-500">TEXT</span></li>
+            <li><span class="text-emerald-400 font-medium">id_kelas</span> <span class="text-yellow-500">INT</span> <span class="text-[10px] bg-emerald-900/50 text-emerald-300 px-1.5 py-0.5 rounded-md">FK</span></li>
+          </ul>
+        </section>
+        <section>
+            <div class="font-semibold mb-2 text-slate-300">Subjek</div>
+            <ul class="text-slate-400 text-xs leading-6 space-y-1">
+                <li><span class="text-blue-400 font-medium">kod_subjek</span> <span class="text-yellow-500">TEXT</span> <span class="text-[10px] bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded-md">PK</span></li>
+                <li>nama_subjek <span class="text-yellow-500">TEXT</span></li>
+            </ul>
+        </section>
+        <section>
+            <div class="font-semibold mb-2 text-slate-300">Markah</div>
+            <ul class="text-slate-400 text-xs leading-6 space-y-1">
+                <li><span class="text-emerald-400 font-medium">id_pelajar</span> <span class="text-yellow-500">INT</span> <span class="text-[10px] bg-emerald-900/50 text-emerald-300 px-1.5 py-0.5 rounded-md">FK</span></li>
+                <li><span class="text-emerald-400 font-medium">kod_subjek</span> <span class="text-yellow-500">TEXT</span> <span class="text-[10px] bg-emerald-900/50 text-emerald-300 px-1.5 py-0.5 rounded-md">FK</span></li>
+                <li>markah <span class="text-yellow-500">INT</span></li>
+            </ul>
+        </section>
+        <div class="pt-3 border-t border-slate-800">
+            <div class="font-semibold text-slate-300 mb-2">Papar Jadual</div>
+            <div class="grid grid-cols-2 gap-2">
+                <button class="quick-select text-xs text-center py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700 transition-colors" data-table="Kelas">Kelas</button>
+                <button class="quick-select text-xs text-center py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700 transition-colors" data-table="Pelajar">Pelajar</button>
+                <button class="quick-select text-xs text-center py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700 transition-colors" data-table="Subjek">Subjek</button>
+                <button class="quick-select text-xs text-center py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700 transition-colors" data-table="Markah">Markah</button>
+            </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content: Editor, Missions, Data -->
+    <section class="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
+      <!-- SQL Editor Card -->
+      <div class="rounded-2xl bg-card ring-1 ring-slate-800">
+        <div class="flex items-center justify-between p-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-200">Editor SQL</span>
+            <span class="text-[10px] text-slate-400 px-2 py-0.5 rounded-full border border-slate-700 hidden sm:block">Ctrl/⌘ + Enter untuk jalan</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnReset" class="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg bg-rose-600/20 text-rose-300 ring-1 ring-rose-500/30 hover:bg-rose-600/30 transition-colors"><i data-lucide="rotate-ccw" class="h-3 w-3"></i>Reset Data</button>
+            <button id="btnRun" class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-500 transition-colors"><i data-lucide="play" class="h-3.5 w-3.5"></i>Jalankan</button>
+          </div>
+        </div>
+        <div class="p-3">
+          <textarea id="sql" spellcheck="false"></textarea>
+          <div id="statusLine" class="text-xs text-slate-400 pt-2 h-4">Sedia.</div>
+        </div>
+      </div>
+
+      <!-- Guided Missions Card -->
+      <div class="rounded-2xl bg-card ring-1 ring-slate-800">
+        <details class="group" open>
+          <summary class="list-none cursor-pointer select-none p-4 flex items-center justify-between">
+            <div class="font-semibold flex items-center gap-2 text-slate-200"><i data-lucide="goal" class="h-5 w-5 text-amber-400"></i> Mod Latihan "Misi"</div>
+            <i data-lucide="chevron-down" class="h-4 w-4 text-slate-400 group-open:rotate-180 transition-transform"></i>
+          </summary>
+          <div id="misiContainer" class="p-4 pt-0">
+            <div class="bg-slate-900/60 ring-1 ring-slate-800 rounded-xl p-4">
+              <div class="flex items-start sm:items-center justify-between mb-2 flex-col sm:flex-row">
+                <h3 id="misiTitle" class="font-semibold text-blue-300"></h3>
+                <span id="misiProgress" class="text-xs text-slate-400 mt-1 sm:mt-0"></span>
+              </div>
+              <p id="misiDesc" class="text-sm text-slate-300 mb-4"></p>
+              <div class="flex items-center gap-3">
+                <button id="btnCheckMisi" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 font-semibold transition-colors">Semak Jawapan</button>
+                <button id="btnHintMisi" class="text-xs px-2 py-1 rounded-lg border border-slate-700 hover:bg-slate-800 transition-colors">Bagi Petunjuk</button>
+                <span id="misiFeedback" class="text-xs transition-all"></span>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+      
+      <!-- Sample Queries Card -->
+      <div class="rounded-2xl bg-card ring-1 ring-slate-800">
+          <details class="group">
+              <summary class="list-none cursor-pointer select-none p-4 flex items-center justify-between">
+                  <div class="font-semibold flex items-center gap-2 text-slate-200"><i data-lucide="lightbulb" class="h-5 w-5 text-green-400"></i> Contoh Pertanyaan</div>
+                  <i data-lucide="chevron-down" class="h-4 w-4 text-slate-400 group-open:rotate-180 transition-transform"></i>
+              </summary>
+              <div id="samples" class="grid sm:grid-cols-2 gap-3 p-4 pt-0"></div>
+          </details>
+      </div>
+
+      <!-- Current Data Card -->
+      <div class="rounded-2xl bg-card ring-1 ring-slate-800">
+        <div class="flex items-center justify-between p-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-200">Data Semasa</span>
+            <span class="text-xs text-slate-400 hidden sm:block">Data terkini dalam semua jadual</span>
+          </div>
+          <button id="btnRefreshData" class="text-xs px-2 py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700 transition-colors">Segar Semula</button>
+        </div>
+        <div class="p-3 grid md:grid-cols-2 gap-6">
+          <div><div class="text-sm font-semibold mb-2 text-slate-300">Kelas</div><div id="dataKelas" class="overflow-auto nice-scroll max-h-48"></div></div>
+          <div><div class="text-sm font-semibold mb-2 text-slate-300">Pelajar</div><div id="dataPelajar" class="overflow-auto nice-scroll max-h-48"></div></div>
+          <div><div class="text-sm font-semibold mb-2 text-slate-300">Subjek</div><div id="dataSubjek" class="overflow-auto nice-scroll max-h-48"></div></div>
+          <div><div class="text-sm font-semibold mb-2 text-slate-300">Markah</div><div id="dataMarkah" class="overflow-auto nice-scroll max-h-48"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for Results & ERD -->
+  <div id="modal" class="fixed inset-0 z-50 hidden">
+    <div id="modalOverlay" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="absolute inset-0 p-4 flex items-center justify-center">
+      <div class="w-[95vw] max-w-5xl max-h-[90vh] overflow-hidden rounded-2xl bg-card ring-1 ring-slate-800 shadow-xl flex flex-col">
+        <div class="flex items-center justify-between p-3 border-b border-slate-800">
+          <div id="modalTitle" class="text-sm font-semibold"></div>
+          <div class="flex items-center gap-2">
+            <button id="btnModalCsv" class="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-600/30 transition-colors"><i data-lucide="file-down" class="h-3 w-3"></i>Eksport CSV</button>
+            <button id="btnModalClose" class="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg bg-rose-600/20 text-rose-300 ring-1 ring-rose-500/30 hover:bg-rose-600/30 transition-colors"><i data-lucide="x" class="h-3 w-3"></i>Tutup</button>
+          </div>
+        </div>
+        <div id="modalBody" class="p-3 overflow-auto nice-scroll flex-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"><span class="rounded-full bg-slate-900/80 ring-1 ring-slate-600 px-3 py-1 text-xs" id="toastText"></span></div>
+  
+  <!-- Mermaid.js for Visual ERD -->
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: false, theme: 'dark', darkMode: true });
+    window.mermaid = mermaid;
+  </script>
+
+  <script>
+    let editor;
+
+    // =================================================================
+    // UTILITY FUNCTIONS
+    // =================================================================
+    const showToast = (msg) => {
+      const t = document.getElementById('toast'), text = document.getElementById('toastText');
+      text.textContent = msg; t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 1800);
+    };
+
+    const escapeHtml = (val) => {
+      if (val === null || val === undefined) return '';
+      return String(val).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
+    };
+    
+    const getFriendlyError = (err) => {
+      const msg = String(err).toLowerCase();
+      if (msg.includes('syntax error')) return 'Ralat Sintaks! Sila periksa ejaan kata kunci SQL (SELECT, FROM, dsb.).';
+      if (msg.includes('table not found')) return 'Jadual tidak dijumpai. Pastikan nama jadual dieja dengan betul.';
+      if (msg.includes('column not found')) return 'Lajur tidak dijumpai. Semak semula nama lajur yang anda pilih.';
+      return String(err);
+    };
+
+    // =================================================================
+    // DATABASE SEEDING & STATE
+    // =================================================================
+    const seedDatabase = () => {
+        ['Markah', 'Subjek', 'Pelajar', 'Kelas'].forEach(table => alasql(`DROP TABLE IF EXISTS ${table};`));
+
+        alasql('CREATE TABLE Kelas (id_kelas INT, nama_kelas STRING);');
+        alasql('INSERT INTO Kelas VALUES (1, "3 Delima"), (2, "3 Cempaka");');
+
+        alasql('CREATE TABLE Pelajar (id_pelajar INT, nama STRING, id_kelas INT);');
+        alasql('INSERT INTO Pelajar VALUES (101, "Aina", 1), (102, "Badrul", 1), (103, "Citra", 1), (201, "Danish", 2), (202, "Ema", 2), (203, "Firdaus", 2);');
+        
+        alasql('CREATE TABLE Subjek (kod_subjek STRING, nama_subjek STRING);');
+        alasql('INSERT INTO Subjek VALUES ("BM", "Bahasa Melayu"), ("BI", "Bahasa Inggeris"), ("MAT", "Matematik"), ("ASK", "Asas Sains Komputer");');
+
+        alasql('CREATE TABLE Markah (id_pelajar INT, kod_subjek STRING, markah INT);');
+        const markah = [
+            [101,"BM",82],[101,"BI",75],[101,"MAT",91],[101,"ASK",88],
+            [102,"BM",70],[102,"BI",66],[102,"MAT",78],[102,"ASK",72],
+            [103,"BM",94],[103,"BI",88],[103,"MAT",85],[103,"ASK",95],
+            [201,"BM",62],[201,"BI",58],[201,"MAT",69],[201,"ASK",64],
+            [202,"BM",92],[202,"BI",90],[202,"MAT",95],[202,"ASK",93],
+            [203,"BM",55],[203,"BI",60],[203,"MAT",57],[203,"ASK",61]
+        ];
+        markah.forEach(r => alasql('INSERT INTO Markah VALUES (?,?,?)', r));
+    };
+
+    // =================================================================
+    // UI RENDERING
+    // =================================================================
+    const buildTableElement = (rows) => {
+      if (!rows || !rows.length) return null;
+      const cols = Object.keys(rows[0]);
+      const table = document.createElement('table');
+      table.className = 'w-full text-sm text-left border-separate border-spacing-0';
+      table.innerHTML = `
+        <thead>
+          <tr>${cols.map(c => `<th class="sticky top-0 z-10 bg-slate-900/70 backdrop-blur-sm text-slate-200 text-xs font-semibold px-3 py-2 border-b border-slate-800">${escapeHtml(c)}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+          ${rows.map((r, i) => `<tr class="${i % 2 ? 'bg-slate-900/30' : ''}">${cols.map(c => `<td class="px-3 py-2 border-b border-slate-800 text-slate-300">${escapeHtml(r[c])}</td>`).join('')}</tr>`).join('')}
+        </tbody>
+      `;
+      return table;
+    };
+
+    const renderTableTo = (containerId, rows) => {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      const table = buildTableElement(rows);
+      if (!table) {
+        el.innerHTML = '<div class="text-xs text-slate-500 px-2">Tiada rekod.</div>';
+        return;
+      }
+      el.appendChild(table);
+    };
+
+    const renderAllTables = () => {
+      renderTableTo('dataKelas', alasql('SELECT * FROM Kelas'));
+      renderTableTo('dataPelajar', alasql('SELECT * FROM Pelajar'));
+      renderTableTo('dataSubjek', alasql('SELECT * FROM Subjek'));
+      renderTableTo('dataMarkah', alasql('SELECT * FROM Markah'));
+    };
+
+    // =================================================================
+    // CORE SQL EXECUTION LOGIC
+    // =================================================================
+    const runSQL = () => {
+      const sql = editor.getValue().trim();
+      const status = document.getElementById('statusLine');
+      if (!sql) { status.textContent = 'Sila taip pertanyaan SQL.'; return; }
+      try {
+        let lastSelect = null, affected = 0, selectCount = 0;
+        const stmts = sql.split(';').map(s => s.trim()).filter(Boolean);
+        stmts.forEach(stmt => {
+          if (stmt.toUpperCase().startsWith('SELECT')) {
+            const res = alasql(stmt);
+            lastSelect = res;
+            selectCount++;
+          } else {
+            affected += alasql(stmt);
+          }
+        });
+        status.textContent = selectCount ? `SELECT berjaya! Hasil dipaparkan dalam popup.` : `${affected} baris terjejas. Data telah dikemas kini.`;
+        status.className = "text-xs text-emerald-400 pt-2 h-4";
+        if (selectCount) openModal(lastSelect, 'Hasil Pertanyaan');
+        renderAllTables();
+      } catch (err) {
+        status.textContent = 'Ralat SQL. Sila semak kod anda.';
+        status.className = "text-xs text-rose-400 pt-2 h-4";
+        openModal([{ Ralat: getFriendlyError(err) }], 'Ralat SQL');
+      }
+    };
+    
+    // =================================================================
+    // MODAL LOGIC (Results & ERD)
+    // =================================================================
+    const openModal = (rows, title) => {
+      const modal = document.getElementById('modal');
+      const body = document.getElementById('modalBody');
+      document.getElementById('modalTitle').textContent = title;
+      body.innerHTML = '';
+
+      if (title.includes('ERD')) { // Special handling for ERD
+         body.innerHTML = `<div class="grid place-items-center h-full"><pre class="mermaid" id="erd-graph-container"></pre></div>`;
+      } else if (rows && rows.length) {
+        const table = buildTableElement(rows);
+        if (table) body.appendChild(table);
+      } else {
+        body.innerHTML = '<div class="text-sm text-slate-400 p-4">Pertanyaan tidak memulangkan sebarang hasil.</div>';
+      }
+      
+      modal.classList.remove('hidden');
+      window.__lastRows = title.includes('Hasil') ? rows || [] : [];
+      document.getElementById('btnModalCsv').style.display = title.includes('Hasil') ? 'flex' : 'none';
+    };
+
+    const closeModal = () => document.getElementById('modal').classList.add('hidden');
+    
+    const showErd = async () => {
+        const erdDiagram = `
+          erDiagram
+              Kelas { 
+                  int id_kelas PK
+                  string nama_kelas
+              }
+              Pelajar { 
+                  int id_pelajar PK
+                  string nama
+                  int id_kelas FK
+              }
+              Subjek { 
+                  string kod_subjek PK
+                  string nama_subjek
+              }
+              Markah { 
+                  int id_pelajar FK
+                  string kod_subjek FK
+                  int markah
+              }
+              Kelas ||--o{ Pelajar : "ada"
+              Pelajar ||--|{ Markah : "mempunyai"
+              Subjek ||--|{ Markah : "untuk"
+        `;
+        openModal([], 'Rajah Hubungan Entiti (ERD)');
+        const container = document.getElementById('erd-graph-container');
+        container.textContent = erdDiagram;
+        await window.mermaid.run({ nodes: [container] });
+    };
+
+    // =================================================================
+    // GUIDED MISSIONS LOGIC
+    // =================================================================
+    const misi = [
+        { title: 'Misi 1: Paparan Asas', desc: 'Paparkan SEMUA maklumat daripada jadual `Pelajar`.', hint: "Gunakan `SELECT *` untuk memilih semua lajur.", check: (sql) => alasql(sql).length === 6 && Object.keys(alasql(sql)[0]).length === 3 },
+        { title: 'Misi 2: Penapisan (WHERE)', desc: 'Hanya paparkan pelajar dari kelas "3 Delima" (id_kelas = 1).', hint: "Gunakan klausa `WHERE id_kelas = 1`.", check: (sql) => alasql(sql).length === 3 && alasql(sql).every(r => r.id_kelas === 1) },
+        { title: 'Misi 3: Gabungan (JOIN)', desc: 'Paparkan nama setiap pelajar beserta nama kelas mereka. Anda perlu menggabungkan jadual `Pelajar` dan `Kelas`.', hint: "Gunakan `JOIN Kelas ON Pelajar.id_kelas = Kelas.id_kelas`.", check: (sql) => alasql(sql).length === 6 && alasql(sql)[0].nama && alasql(sql)[0].nama_kelas },
+        { title: 'Misi 4: Agregat (GROUP BY)', desc: 'Kira purata markah untuk setiap subjek. Paparkan nama subjek dan purata markahnya.', hint: "Gunakan `AVG(markah)` dan `GROUP BY nama_subjek`.", check: (sql) => alasql(sql).length === 4 && alasql(sql)[0].nama_subjek && (alasql(sql)[0].purata || alasql(sql)[0]['AVG(markah)']) },
+        { title: 'Tahniah!', desc: 'Anda telah berjaya! Teruskan bereksperimen dengan contoh pertanyaan di bawah.', hint: "Hebat!", check: () => false }
+    ];
+    let currentMisi = 0;
+
+    const displayMisi = () => {
+      const m = misi[currentMisi];
+      document.getElementById('misiTitle').textContent = m.title;
+      document.getElementById('misiDesc').textContent = m.desc;
+      document.getElementById('misiProgress').textContent = `Misi ${currentMisi + 1} / ${misi.length - 1}`;
+      document.getElementById('misiFeedback').textContent = '';
+      const isDone = m.title === 'Tahniah!';
+      document.getElementById('btnCheckMisi').style.display = isDone ? 'none' : 'inline-block';
+      document.getElementById('btnHintMisi').style.display = isDone ? 'none' : 'inline-block';
+      if(isDone) document.getElementById('misiProgress').textContent = 'Selesai!';
+    };
+
+    const checkMisi = () => {
+      const sql = editor.getValue().trim();
+      const feedback = document.getElementById('misiFeedback');
+      try {
+        if (misi[currentMisi].check(sql)) {
+            feedback.textContent = '✅ Berjaya! Misi seterusnya...';
+            feedback.className = 'text-xs text-emerald-400 transition-all';
+            currentMisi++;
+            setTimeout(displayMisi, 1500);
+        } else {
+            feedback.textContent = '❌ Jawapan kurang tepat. Cuba lagi!';
+            feedback.className = 'text-xs text-rose-400 transition-all';
+        }
+      } catch(e) {
+          feedback.textContent = '❌ Terdapat ralat dalam kod SQL anda.';
+          feedback.className = 'text-xs text-rose-400 transition-all';
+      }
+    };
+
+    // =================================================================
+    // SAMPLE QUERIES
+    // =================================================================
+    const sampleQueries = [
+        { t: 'Papar semua pelajar', s: 'SELECT * FROM Pelajar;' },
+        { t: 'Isih markah tertinggi', s: 'SELECT * FROM Markah ORDER BY markah DESC LIMIT 5;' },
+        { t: 'Markah subjek ASK', s: "SELECT * FROM Markah WHERE kod_subjek = 'ASK';" },
+        { t: 'JOIN Pelajar & Kelas', s: 'SELECT p.nama, k.nama_kelas\nFROM Pelajar p\nJOIN Kelas k ON p.id_kelas = k.id_kelas;' },
+        { t: 'JOIN semua jadual', s: 'SELECT p.nama, k.nama_kelas, s.nama_subjek, m.markah\nFROM Markah m\nJOIN Pelajar p ON m.id_pelajar = p.id_pelajar\nJOIN Kelas k ON p.id_kelas = k.id_kelas\nJOIN Subjek s ON m.kod_subjek = s.kod_subjek;' },
+        { t: 'Purata markah (AVG)', s: 'SELECT AVG(markah) AS purata_keseluruhan FROM Markah;' },
+        { t: 'Bilangan pelajar (COUNT)', s: 'SELECT k.nama_kelas, COUNT(p.id_pelajar) AS bil_pelajar\nFROM Pelajar p JOIN Kelas k ON p.id_kelas=k.id_kelas\nGROUP BY k.nama_kelas;' },
+        { t: 'INSERT rekod baru', s: "INSERT INTO Pelajar VALUES (301, 'Zikri', 2);\nSELECT * FROM Pelajar WHERE id_pelajar=301;" },
+        { t: 'UPDATE markah', s: "UPDATE Markah SET markah=100 WHERE id_pelajar=101 AND kod_subjek='ASK';\nSELECT * FROM Markah WHERE id_pelajar=101;" },
+        { t: 'DELETE rekod', s: "DELETE FROM Markah WHERE id_pelajar=203;\nSELECT * FROM Pelajar WHERE id_pelajar=203;" }
+    ];
+
+    const renderSamples = () => {
+        const wrap = document.getElementById('samples');
+        wrap.innerHTML = sampleQueries.map(q => `
+            <div class="relative text-left rounded-xl p-3 bg-slate-900/60 ring-1 ring-slate-800 hover:ring-slate-600 transition group">
+                <div class="flex justify-between items-center mb-1">
+                    <div class="text-xs text-slate-400">${q.t}</div>
+                    <div class="flex gap-2">
+                        <button class="sample-btn text-[10px] px-2 py-0.5 rounded bg-slate-700/60 hover:bg-slate-700" data-sql="${escapeHtml(q.s)}" data-action="copy">Salin</button>
+                        <button class="sample-btn text-[10px] px-2 py-0.5 rounded bg-blue-600/80 hover:bg-blue-600" data-sql="${escapeHtml(q.s)}" data-action="run">Jalan</button>
+                    </div>
+                </div>
+                <pre class="text-[11px] leading-5 text-slate-300 whitespace-pre-wrap font-mono">${escapeHtml(q.s)}</pre>
+            </div>
+        `).join('');
+    };
+
+    // =================================================================
+    // INITIALIZATION & EVENT LISTENERS
+    // =================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Initialize CodeMirror editor
+      editor = CodeMirror.fromTextArea(document.getElementById('sql'), {
+        mode: 'text/x-sql', theme: 'material-darker', lineNumbers: true, autofocus: true,
+        extraKeys: { "Ctrl-Enter": runSQL, "Cmd-Enter": runSQL }
+      });
+
+      // Load/Save session
+      editor.on('change', () => localStorage.setItem('sql_session', editor.getValue()));
+      editor.setValue(localStorage.getItem('sql_session') || 'SELECT * FROM Pelajar;');
+
+      // Attach event listeners
+      document.getElementById('btnRun').addEventListener('click', runSQL);
+      document.getElementById('btnReset').addEventListener('click', () => {
+        if(confirm("Anda pasti ingin set semula semua data ke asal? Perubahan anda akan hilang.")){
+            seedDatabase(); renderAllTables();
+            currentMisi = 0; displayMisi();
+            showToast('Data asal telah dipulihkan.');
+        }
+      });
+      document.getElementById('btnRefreshData').addEventListener('click', renderAllTables);
+      document.getElementById('btnErd').addEventListener('click', showErd);
+
+      document.getElementById('modalOverlay').addEventListener('click', closeModal);
+      document.getElementById('btnModalClose').addEventListener('click', closeModal);
+      document.getElementById('btnModalCsv').addEventListener('click', () => {
+        if (!window.__lastRows || !window.__lastRows.length) {
+            showToast('Tiada data untuk dieksport.'); return;
+        }
+        alasql.promise('SELECT * INTO CSV("hasil_sql.csv", {headers:true}) FROM ?', [window.__lastRows])
+          .then(() => showToast('Fail CSV telah dimuat turun.'))
+          .catch(err => showToast('Gagal eksport CSV.'));
+      });
+      
+      document.getElementById('btnCheckMisi').addEventListener('click', checkMisi);
+      document.getElementById('btnHintMisi').addEventListener('click', () => showToast(misi[currentMisi].hint));
+
+      document.getElementById('samples').addEventListener('click', (e) => {
+          if (e.target.classList.contains('sample-btn')) {
+              const sql = e.target.dataset.sql;
+              if (e.target.dataset.action === 'run') {
+                  editor.setValue(sql);
+                  runSQL();
+                  showToast('Pertanyaan dijalankan.');
+              } else {
+                  navigator.clipboard.writeText(sql).then(() => showToast('Disalin ke papan klip.'));
+              }
+          }
+      });
+      
+      document.querySelector('aside').addEventListener('click', (e) => {
+          if (e.target.classList.contains('quick-select')) {
+              const table = e.target.dataset.table;
+              const sql = `SELECT * FROM ${table};`;
+              editor.setValue(sql);
+              runSQL();
+          }
+      });
+
+      // Initial Load
+      lucide.createIcons();
+      seedDatabase();
+      renderAllTables();
+      renderSamples();
+      displayMisi();
+    });
+
+  </script>
+</body>
+</html>
+
